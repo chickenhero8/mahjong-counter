@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>麻雀スコアカウンター - 早見表タップ入力版</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #2c3e50;
+            margin: 0;
+            padding: 0;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        .table-container {
+            width: 100%;
+            height: 100%;
+            background-color: #1e3a1e;
+            border: 12px solid #3e2723;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
+            box-sizing: border-box;
+            padding: 15px;
+            display: grid;
+            grid-template-columns: 1fr 1.8fr 1fr; /* 早見表のために中央を少し広めに確保 */
+            grid-template-rows: 1fr 2.2fr 1fr;   /* 入力エリアを縦に広げる */
+            gap: 15px;
+        }
+
+        /* プレイヤー表示（回転ロジック維持） */
+        .player-box {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+            width: 100%;
+            height: 100%;
+        }
+
+        #p-top .rotate-wrapper { transform: rotate(180deg); }
+        #p-left .rotate-wrapper { transform: rotate(90deg); }
+        #p-right .rotate-wrapper { transform: rotate(-90deg); }
+        #p-bottom .rotate-wrapper { transform: rotate(0deg); }
+
+        .rotate-wrapper {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        .player-tag {
+            font-size: 14px;
+            font-weight: bold;
+            background: #666;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-bottom: 5px;
+            user-select: none;
+        }
+        .player-tag.parent { background: #d32f2f; }
+
+        .player-score {
+            font-size: 32px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            font-family: monospace;
+        }
+
+        #p-top    { grid-column: 2 / 3; grid-row: 1 / 2; }
+        #p-left   { grid-column: 1 / 2; grid-row: 2 / 3; }
+        #p-right  { grid-column: 3 / 4; grid-row: 2 / 3; }
+        #p-bottom { grid-column: 2 / 3; grid-row: 3 / 4; }
+
+        /* 中央の入力操作パネル */
+        .center-panel {
+            grid-column: 2 / 3;
+            grid-row: 2 / 3;
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 12px;
+            padding: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 6px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .panel-header select { padding: 4px; font-size: 13px; }
+
+        /* 親・子タブボタン（画像切り替え用） */
+        .table-toggle {
+            display: flex;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #007bff;
+        }
+        .table-toggle button {
+            border: none;
+            background: white;
+            color: #007bff;
+            padding: 4px 12px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 0;
+        }
+        .table-toggle button.active {
+            background: #007bff;
+            color: white;
+        }
+
+        /* アプリ埋め込み用の超軽量・点数早見表グリッド */
+        .matrix-layout {
+            display: flex;
+            gap: 6px;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .score-matrix {
+            display: grid;
+            grid-template-columns: 0.7fr repeat(4, 1fr); /* 符、1翻、2翻、3翻、4翻 */
+            grid-template-rows: repeat(7, 1fr); /* ヘッダー、20符〜70符 */
+            gap: 2px;
+            background: #ccc;
+            padding: 2px;
+            border-radius: 6px;
+            flex: 1;
+        }
+
+        .matrix-cell {
+            background: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+            text-align: center;
+            user-select: none;
+        }
+        .matrix-cell.header { background: #f8f9fa; color: #555; cursor: default; font-size: 10px; }
+        .matrix-cell.side-header { background: #f1f3f5; color: #555; cursor: default; }
+        .matrix-cell:not(.header):not(.side-header):active { background: #e0e0e0; }
+        
+        .cell-main { color: #111; }
+        .cell-sub { font-size: 8px; color: #666; transform: scale(0.9); }
+
+        /* 満貫以上のサイド固定ボタン */
+        .mangan-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            width: 55px;
+        }
+        .mangan-buttons button {
+            flex: 1;
+            padding: 0;
+            font-size: 11px;
+            background: #e2e8f0;
+            border: 1px solid #cbd5e1;
+            font-weight: bold;
+            color: #334155;
+        }
+
+        /* 選択中の情報プレビューと確定ボタン */
+        .panel-footer {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .selection-preview {
+            flex: 1;
+            font-size: 14px;
+            font-weight: bold;
+            color: #d32f2f;
+            background: #fee2e2;
+            padding: 6px;
+            border-radius: 6px;
+            text-align: center;
+        }
+        .submit-btn { background: #28a745; color: white; font-weight: bold; border: none; padding: 8px 20px; font-size: 15px; cursor: pointer; flex: 1; }
+
+        /* 四隅 */
+        .corner-actions { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; }
+        #action-left-bottom { grid-column: 1 / 2; grid-row: 3 / 4; }
+        #action-right-bottom { grid-column: 3 / 4; grid-row: 3 / 4; }
+        .calc-btn { background: #007bff; color: white; border: none; font-weight: bold; padding: 10px; cursor: pointer; }
+        .result-view { color: white; font-size: 12px; text-align: center; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+    <div class="table-container">
+        
+        <!-- 奥：子D -->
+        <div class="player-box" id="p-top">
+            <div class="rotate-wrapper">
+                <span class="player-tag" id="tag-3" onclick="setDealer(3)">子 D</span>
+                <div class="player-score" id="score-3">30,000</div>
+            </div>
+        </div>
+
+        <!-- 左：親A -->
+        <div class="player-box" id="p-left">
+            <div class="rotate-wrapper">
+                <span class="player-tag parent" id="tag-0" onclick="setDealer(0)">親 A</span>
+                <div class="player-score" id="score-0">30,000</div>
+            </div>
+        </div>
+
+        <!-- 中央：操作パネル ＆ 点数早見表 -->
+        <div class="center-panel">
+            <div class="panel-header">
+                <select id="winner">
+                    <option value="0">勝者: A (左)</option>
+                    <option value="1">勝者: B (下)</option>
+                    <option value="2">勝者: C (右)</option>
+                    <option value="3">勝者: D (奥)</option>
+                </select>
+                <select id="win-type" onchange="toggleLoserSelect()">
+                    <option value="tsumo">ツモ</option>
+                    <option value="ron">ロン</option>
+                </select>
+                <select id="loser" style="display: none;">
+                    <option value="0">放銃: A (左)</option>
+                    <option value="1">放銃: B (下)</option>
+                    <option value="2">放銃: C (右)</option>
+                    <option value="3">放銃: D (奥)</option>
+                </select>
+                
+                <!-- 親・子 早見表切り替えタブ -->
+                <div class="table-toggle">
+                    <button id="tab-child" class="active" onclick="switchTable('child')">子</button>
+                    <button id="tab-parent" onclick="switchTable('parent')">親</button>
+                </div>
+            </div>
+
+            <!-- 早見表マトリクス構造 -->
+            <div class="matrix-layout">
+                <div class="score-matrix" id="matrix-container">
+                    <!-- JavaScriptでここにテーブルが自動動的生成されます -->
+                </div>
+                <!-- 満貫以上のスピード選択 -->
+                <div class="mangan-buttons">
+                    <button onclick="selectManganDirect(8000, '満貫')">満貫</button>
+                    <button onclick="selectManganDirect(12000, '跳満')">跳満</button>
+                    <button onclick="selectManganDirect(16000, '倍満')">倍満</button>
+                    <button onclick="selectManganDirect(24000, '三倍満')">三倍満</button>
+                    <button onclick="selectManganDirect(32000, '役満')">役満</button>
+                </div>
+            </div>
+
+            <div class="panel-footer">
+                <div class="selection-preview" id="preview-text">選択: なし</div>
+                <button class="submit-btn" onclick="movePoints()">在庫に保存</button>
+            </div>
+        </div>
+
+        <!-- 右：子C -->
+        <div class="player-box" id="p-right">
+            <div class="rotate-wrapper">
+                <span class="player-tag" id="tag-2" onclick="setDealer(2)">子 C</span>
+                <div class="player-score" id="score-2">30,000</div>
+            </div>
+        </div>
+
+        <!-- 左下：スコア結果履歴 -->
+        <div class="corner-actions" id="action-left-bottom">
+            <div class="result-view" id="final-results"></div>
+        </div>
+
+        <!-- 手前：子B -->
+        <div class="player-box" id="p-bottom">
+            <div class="rotate-wrapper">
+                <span class="player-tag" id="tag-1" onclick="setDealer(1)">子 B</span>
+                <div class="player-score" id="score-1">30,000</div>
+            </div>
+        </div>
+
+        <!-- 右下：対局終了ボタン -->
+        <div class="corner-actions" id="action-right-bottom">
+            <button class="calc-btn" onclick="endGame()">対局終了</button>
+        </div>
+
+    </div>
+
+    <script>
+        let scores = [30000, 30000, 30000, 30000];
+        let currentDealer = 0; 
+        let currentTableMode = 'child'; // 'child' または 'parent'
+        let selectedPoints = 0; // 選択された点数の保管
+
+        const returnPoints = 30000; 
+        const uma = [30, 10, -10, -30]; 
+        const labels = ['A(左)', 'B(下)', 'C(右)', 'D(奥)'];
+
+        // 画像(image_2, image_3)を忠実に再現した点数データセット
+        // [ロン点数, ツモ支払い文言]
+        const scoreData = {
+            child: {
+                headers: ['符', '1翻', '2翻', '3翻', '4翻'],
+                rows: [
+                    ['20符', {p:0, txt:'なし'}, {p:1300, txt:'400/700'}, {p:2600, txt:'700/1300'}, {p:5200, txt:'1300/2600'}],
+                    ['30符', {p:1000, txt:'300/500'}, {p:2000, txt:'500/1000'}, {p:3900, txt:'1000/2000'}, {p:7700, txt:'2000/3900'}],
+                    ['40符', {p:1300, txt:'400/700'}, {p:2600, txt:'700/1300'}, {p:5200, txt:'1300/2600'}, {p:8000, txt:'満貫'}],
+                    ['50符', {p:1600, txt:'400/800'}, {p:3200, txt:'800/1600'}, {p:6400, txt:'1600/3200'}, {p:8000, txt:'満貫'}],
+                    ['60符', {p:2000, txt:'500/1000'}, {p:3900, txt:'1000/2000'}, {p:7700, txt:'2000/3900'}, {p:8000, txt:'満貫'}],
+                    ['70符', {p:2300, txt:'600/1200'}, {p:4500, txt:'1200/2300'}, {p:8000, txt:'満貫'}, {p:8000, txt:'満貫'}]
+                ]
+            },
+            parent: {
+                headers: ['符', '1翻', '2翻', '3翻', '4翻'],
+                rows: [
+                    ['20符', {p:0, txt:'なし'}, {p:2000, txt:'700オ'}, {p:3900, txt:'1300オ'}, {p:7700, txt:'2600オ'}],
+                    ['30符', {p:1500, txt:'500オ'}, {p:2900, txt:'1000オ'}, {p:5800, txt:'2000オ'}, {p:11600, txt:'3900オ'}],
+                    ['40符', {p:2000, txt:'700オ'}, {p:3900, txt:'1300オ'}, {p:7700, txt:'2600オ'}, {p:12000, txt:'満貫'}],
+                    ['50符', {p:2400, txt:'800オ'}, {p:4800, txt:'1600オ'}, {p:9600, txt:'3200オ'}, {p:12000, txt:'満貫'}],
+                    ['60符', {p:2900, txt:'1000オ'}, {p:5800, txt:'2000オ'}, {p:11600, txt:'3900オ'}, {p:12000, txt:'満貫'}],
+                    ['70符', {p:3400, txt:'1200オ'}, {p:6800, txt:'2300オ'}, {p:12000, txt:'満貫'}, {p:12000, txt:'満貫'}]
+                ]
+            }
+        };
+
+        // 早見表グリッドの描画処理
+        function renderMatrix() {
+            const container = document.getElementById('matrix-container');
+            container.innerHTML = '';
+            const data = scoreData[currentTableMode];
+
+            // ヘッダー生成 (符, 1翻, 2翻...)
+            data.headers.forEach(h => {
+                const cell = document.createElement('div');
+                cell.className = 'matrix-cell header';
+                cell.innerText = h;
+                container.appendChild(cell);
+            });
+
+            // 行データ生成
+            data.rows.forEach(row => {
+                // 符（縦ヘッダー）
+                const sideCell = document.createElement('div');
+                sideCell.className = 'matrix-cell side-header';
+                sideCell.innerText = row[0];
+                container.appendChild(sideCell);
+
+                // 各マスの点数
+                for(let i = 1; i <= 4; i++) {
+                    const cellData = row[i];
+                    const cell = document.createElement('div');
+                    cell.className = 'matrix-cell';
+                    
+                    if (cellData.p === 0) {
+                        cell.innerHTML = `<span class="cell-main">-</span>`;
+                    } else {
+                        // ロン点数をベース表示し、下段にツモ文字を配置(画像準拠)
+                        let displayPoints = cellData.p;
+                        // 親の満貫補正
+                        if (currentTableMode === 'parent' && cellData.txt === '満貫') displayPoints = 12000;
+
+                        cell.innerHTML = `
+                            <span class="cell-main">${displayPoints.toLocaleString()}</span>
+                            <span class="cell-sub">${cellData.txt}</span>
+                        `;
+                        // タップしたときのイベント設定
+                        cell.onclick = () => selectPointsFromMatrix(displayPoints, row[0], data.headers[i]);
+                    }
+                    container.appendChild(cell);
+                }
+            });
+        }
+
+        function switchTable(mode) {
+            currentTableMode = mode;
+            document.getElementById('tab-child').classList.toggle('active', mode === 'child');
+            document.getElementById('tab-parent').classList.toggle('active', mode === 'parent');
+            renderMatrix();
+        }
+
+        function selectPointsFromMatrix(pts, fu, han) {
+            selectedPoints = pts;
+            document.getElementById('preview-text').innerText = `${fu} ${han} ➡️ ${pts}点`;
+        }
+
+        function selectManganDirect(pts, name) {
+            selectedPoints = pts;
+            document.getElementById('preview-text').innerText = `直選 ➡️ ${name}(${pts}点)`;
+        }
+
+        function updateDisplay() {
+            for(let i = 0; i < 4; i++) {
+                const scoreEl = document.getElementById(`score-${i}`);
+                scoreEl.innerText = scores[i].toLocaleString();
+                if(scores[i] < 0) {
+                    scoreEl.innerText += " (トビ)";
+                    scoreEl.style.color = "#ff4d4d";
+                } else {
+                    scoreEl.style.color = "#333";
+                }
+                const tagEl = document.getElementById(`tag-${i}`);
+                if (i === currentDealer) {
+                    tagEl.innerText = `親 ${labels[i].charAt(0)}`;
+                    tagEl.classList.add('parent');
+                } else {
+                    tagEl.innerText = `子 ${labels[i].charAt(0)}`;
+                    tagEl.classList.remove('parent');
+                }
+            }
+        }
+
+        function setDealer(playerIndex) {
+            currentDealer = playerIndex;
+            // 親変更に連動して早見表も自動で親・子モードを切り替える親切設計
+            switchTable(playerIndex === parseInt(document.getElementById('winner').value) ? 'parent' : 'child');
+            updateDisplay();
+        }
+
+        function toggleLoserSelect() {
+            const type = document.getElementById('win-type').value;
+            document.getElementById('loser').style.display = (type === 'ron') ? 'block' : 'none';
+        }
+
+        function movePoints() {
+            const winner = parseInt(document.getElementById('winner').value);
+            const type = document.getElementById('win-type').value;
+            let amount = selectedPoints;
+
+            if (amount <= 0) return alert("早見表のマスをタップして点数を選んでください");
+
+            if (type === 'ron') {
+                const loser = parseInt(document.getElementById('loser').value);
+                if (winner === loser) return alert("勝者と放銃者が同じです");
+                scores[winner] += amount;
+                scores[loser] -= amount;
+            } else {
+                if (winner === currentDealer) {
+                    let childPay = Math.ceil((amount / 3) / 100) * 100;
+                    amount = childPay * 3; 
+                    for(let i = 0; i < 4; i++) {
+                        if (i === winner) scores[winner] += amount;
+                        else scores[i] -= childPay;
+                    }
+                } else {
+                    let parentPay = Math.ceil((amount / 2) / 100) * 100;
+                    let childPay = Math.ceil((amount / 4) / 100) * 100;
+                    for(let i = 0; i < 4; i++) {
+                        if (i === winner) {
+                            scores[winner] += (parentPay + (childPay * 2));
+                        } else if (i === currentDealer) {
+                            scores[i] -= parentPay;
+                        } else {
+                            scores[i] -= childPay;
+                        }
+                    }
+                }
+            }
+
+            updateDisplay();
+            // 選択状態のリセット
+            selectedPoints = 0;
+            document.getElementById('preview-text').innerText = "選択: なし";
+
+            if (scores.some(s => s < 0)) alert("トビが発生しました！");
+        }
+
+        function endGame() {
+            let playerData = scores.map((score, index) => ({ index, score }));
+            playerData.sort((a, b) => b.score - a.score);
+            let finalScores = new Array(4);
+            playerData.forEach((player, rank) => {
+                let base = (player.score - returnPoints) / 1000;
+                let rankUma = uma[rank];
+                finalScores[player.index] = (base + rankUma).toFixed(1);
+            });
+            const now = new Date();
+            const dateStr = `${now.getMonth() + 1}/${now.getDate()}`;
+            let resultHtml = `<strong>結果 (${dateStr})</strong><br>`;
+            for(let i = 0; i < 4; i++) {
+                let sign = parseFloat(finalScores[i]) > 0 ? "+" : "";
+                resultHtml += `${labels[i].charAt(0)}:${sign}${finalScores[i]}<br>`;
+            }
+            document.getElementById('final-results').innerHTML = resultHtml;
+        }
+
+        // 初期描画
+        renderMatrix();
+        updateDisplay();
+    </script>
+</body>
+</html>
