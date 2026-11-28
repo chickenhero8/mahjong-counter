@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>麻雀スコアカウンター - 早見表タップ入力版</title>
-    <style>
+<style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background-color: #2c3e50;
@@ -16,8 +16,11 @@
             align-items: center;
             width: 100vw;
             height: 100vh;
+            height: 100dvh;
             overflow: hidden;
             box-sizing: border-box;
+            touch-action: manipulation;
+            -webkit-text-size-adjust: 100%;
         }
 
         .table-container {
@@ -29,8 +32,8 @@
             box-sizing: border-box;
             padding: 15px;
             display: grid;
-            grid-template-columns: 1fr 1.8fr 1fr; /* 早見表のために中央を少し広めに確保 */
-            grid-template-rows: 1fr 2.2fr 1fr;   /* 入力エリアを縦に広げる */
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr);
+            grid-template-rows: minmax(0, 1fr) minmax(0, 2.2fr) minmax(0, 1fr);
             gap: 15px;
         }
 
@@ -48,6 +51,9 @@
             box-sizing: border-box;
             width: 100%;
             height: 100%;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
         }
 
         #p-top .rotate-wrapper { transform: rotate(180deg); }
@@ -62,6 +68,7 @@
             align-items: center;
             width: 100%;
             height: 100%;
+            min-width: 0;
         }
 
         .player-tag {
@@ -74,15 +81,33 @@
             cursor: pointer;
             margin-bottom: 5px;
             user-select: none;
+            white-space: nowrap;
         }
         .player-tag.parent { background: #d32f2f; }
 
         .player-score {
-            font-size: 32px;
+            font-size: clamp(17px, 3.4vmin, 32px);
             font-weight: bold;
-            letter-spacing: 2px;
+            letter-spacing: 1px;
             font-family: monospace;
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
         }
+
+        .riichi-badge {
+            display: none;
+            margin-top: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            color: white;
+            background: #e65100;
+            padding: 2px 8px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+        .riichi-badge.on { display: inline-block; }
+        .riichi-hint { font-size: 9px; color: #888; margin-top: 2px; white-space: nowrap; }
 
         #p-top    { grid-column: 2 / 3; grid-row: 1 / 2; }
         #p-left   { grid-column: 1 / 2; grid-row: 2 / 3; }
@@ -102,16 +127,33 @@
             justify-content: space-between;
             gap: 6px;
             overflow: hidden;
+            position: relative;
+            min-width: 0;
+            min-height: 0;
+        }
+
+        .status-line {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            font-weight: bold;
+            color: #1e3a1e;
+            background: #e8f5e9;
+            border-radius: 6px;
+            padding: 4px 8px;
+            white-space: nowrap;
         }
 
         .panel-header {
             display: flex;
             gap: 8px;
             align-items: center;
+            flex-wrap: wrap;
         }
-        .panel-header select { padding: 4px; font-size: 13px; }
+        .panel-header select { padding: 4px; font-size: 13px; min-width: 0; }
 
-        /* 親・子タブボタン（画像切り替え用） */
+        /* 親・子タブボタン（早見表切り替え用） */
         .table-toggle {
             display: flex;
             border-radius: 6px;
@@ -132,23 +174,25 @@
             color: white;
         }
 
-        /* アプリ埋め込み用の超軽量・点数早見表グリッド */
+        /* 点数早見表グリッド */
         .matrix-layout {
             display: flex;
             gap: 6px;
             flex: 1;
             min-height: 0;
+            min-width: 0;
         }
 
         .score-matrix {
             display: grid;
-            grid-template-columns: 0.7fr repeat(4, 1fr); /* 符、1翻、2翻、3翻、4翻 */
-            grid-template-rows: repeat(7, 1fr); /* ヘッダー、20符〜70符 */
+            grid-template-columns: minmax(0, 0.7fr) repeat(4, minmax(0, 1fr));
+            grid-template-rows: repeat(8, minmax(0, 1fr)); /* ヘッダー、20符〜70符＋25符 */
             gap: 2px;
             background: #ccc;
             padding: 2px;
             border-radius: 6px;
             flex: 1;
+            min-width: 0;
         }
 
         .matrix-cell {
@@ -162,20 +206,25 @@
             cursor: pointer;
             text-align: center;
             user-select: none;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
         }
         .matrix-cell.header { background: #f8f9fa; color: #555; cursor: default; font-size: 10px; }
         .matrix-cell.side-header { background: #f1f3f5; color: #555; cursor: default; }
         .matrix-cell:not(.header):not(.side-header):active { background: #e0e0e0; }
-        
-        .cell-main { color: #111; }
-        .cell-sub { font-size: 8px; color: #666; transform: scale(0.9); }
+        .matrix-cell.selected { background: #ffe082; }
+
+        .cell-main { color: #111; white-space: nowrap; }
+        .cell-sub { font-size: 8px; color: #666; transform: scale(0.9); white-space: nowrap; }
 
         /* 満貫以上のサイド固定ボタン */
         .mangan-buttons {
             display: flex;
             flex-direction: column;
             gap: 3px;
-            width: 55px;
+            width: 62px;
+            flex-shrink: 0;
         }
         .mangan-buttons button {
             flex: 1;
@@ -185,7 +234,9 @@
             border: 1px solid #cbd5e1;
             font-weight: bold;
             color: #334155;
+            cursor: pointer;
         }
+        .mangan-buttons button.selected { background: #ffe082; }
 
         /* 選択中の情報プレビューと確定ボタン */
         .panel-footer {
@@ -195,54 +246,197 @@
         }
         .selection-preview {
             flex: 1;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: bold;
             color: #d32f2f;
             background: #fee2e2;
             padding: 6px;
             border-radius: 6px;
             text-align: center;
+            min-width: 0;
         }
         .submit-btn { background: #28a745; color: white; font-weight: bold; border: none; padding: 8px 20px; font-size: 15px; cursor: pointer; flex: 1; }
 
+        /* 補助ボタン行 */
+        .sub-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .sub-actions button {
+            flex: 1;
+            padding: 6px 0;
+            font-size: 12px;
+            font-weight: bold;
+            border: 1px solid #999;
+            background: #f1f3f5;
+            color: #333;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .sub-actions button:disabled { opacity: 0.4; cursor: default; }
+
+        /* 流局パネル（中央パネル内のオーバーレイ） */
+        .draw-overlay {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(255,255,255,0.98);
+            border-radius: 12px;
+            padding: 14px;
+            z-index: 5;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .draw-overlay.open { display: flex; }
+        .draw-overlay h3 { margin: 0; font-size: 15px; text-align: center; }
+        .tenpai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; }
+        .tenpai-grid button {
+            font-size: 15px;
+            font-weight: bold;
+            border: 2px solid #999;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .tenpai-grid button.on { background: #007bff; color: white; border-color: #007bff; }
+        .draw-actions { display: flex; gap: 8px; }
+        .draw-actions button { flex: 1; padding: 10px 0; font-size: 14px; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; }
+        .draw-confirm { background: #28a745; color: white; }
+        .draw-cancel { background: #e2e8f0; color: #333; }
+
         /* 四隅 */
-        .corner-actions { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; }
+        .corner-actions { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; min-width: 0; min-height: 0; }
         #action-left-bottom { grid-column: 1 / 2; grid-row: 3 / 4; }
         #action-right-bottom { grid-column: 3 / 4; grid-row: 3 / 4; }
         .calc-btn { background: #007bff; color: white; border: none; font-weight: bold; padding: 10px; cursor: pointer; }
-        .result-view { color: white; font-size: 12px; text-align: center; line-height: 1.4; }
+        .reset-btn { background: #6c757d; color: white; border: none; font-weight: bold; padding: 10px; cursor: pointer; }
+        .result-view { color: white; font-size: 12px; text-align: center; line-height: 1.5; max-height: 100%; overflow-y: auto; }
+
+        /* ===== スマホ向け縦積みレイアウト（画面が小さいとき） =====
+           卓型の3列配置をやめ、上から「奥→左・右→手前」のプレイヤー帯、
+           その下に大きな点数表を置く。ページは縦スクロールする。 */
+        @media (max-width: 700px), (max-height: 500px) {
+            body {
+                display: block;
+                height: auto;
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+
+            .table-container {
+                grid-template-columns: 1fr 1fr;
+                grid-template-rows: none;
+                grid-template-areas:
+                    "top top"
+                    "left right"
+                    "bottom bottom"
+                    "center center"
+                    "hist act";
+                height: auto;
+                min-height: 100dvh;
+                border-width: 6px;
+                padding: 8px;
+                gap: 8px;
+            }
+
+            #p-top    { grid-area: top; }
+            #p-left   { grid-area: left; }
+            #p-right  { grid-area: right; }
+            #p-bottom { grid-area: bottom; }
+            .center-panel { grid-area: center; }
+            #action-left-bottom { grid-area: hist; }
+            #action-right-bottom { grid-area: act; }
+
+            /* スマホでは全員が同じ向きで読めるように回転を解除 */
+            #p-top .rotate-wrapper,
+            #p-left .rotate-wrapper,
+            #p-right .rotate-wrapper,
+            #p-bottom .rotate-wrapper { transform: none; }
+
+            .player-box { padding: 6px 8px; height: auto; }
+            .rotate-wrapper { flex-direction: row; gap: 10px; height: auto; }
+            .player-tag { margin-bottom: 0; font-size: 13px; }
+            .player-score { font-size: 24px; letter-spacing: 0; }
+            .riichi-badge { margin-top: 0; }
+            .riichi-hint { display: none; }
+
+            .center-panel { padding: 8px; gap: 8px; overflow: visible; height: auto; }
+
+            .status-line { font-size: 14px; flex-wrap: wrap; gap: 2px 12px; }
+
+            .panel-header { gap: 6px; }
+            .panel-header select { font-size: 16px; padding: 9px 4px; flex: 1; }
+            #winner { flex: 1.5; }
+            .table-toggle button { padding: 9px 14px; font-size: 15px; }
+
+            /* 点数表を横幅いっぱいに大きくし、満貫ボタンは下に横並び */
+            .matrix-layout { flex-direction: column; flex: none; gap: 8px; }
+            .score-matrix {
+                grid-template-rows: none;
+                grid-auto-rows: minmax(48px, auto);
+            }
+            .matrix-cell { font-size: 15px; }
+            .matrix-cell.header { font-size: 12px; }
+            .matrix-cell.side-header { font-size: 13px; }
+            .cell-main { font-size: 16px; }
+            .cell-sub { font-size: 10px; transform: none; }
+
+            .mangan-buttons { flex-direction: row; width: auto; gap: 6px; }
+            .mangan-buttons button { padding: 13px 0; font-size: 14px; border-radius: 6px; }
+
+            .selection-preview { font-size: 14px; padding: 11px 6px; }
+            .submit-btn { padding: 13px 10px; font-size: 17px; border-radius: 6px; }
+
+            .sub-actions button { padding: 12px 0; font-size: 14px; }
+
+            .corner-actions { flex-direction: row; align-items: stretch; }
+            .calc-btn, .reset-btn { flex: 1; padding: 12px 0; font-size: 14px; border-radius: 6px; }
+            .result-view { text-align: left; font-size: 12px; max-height: 130px; }
+
+            .draw-overlay { position: fixed; inset: 8px; }
+            .tenpai-grid button { padding: 16px 0; }
+        }
     </style>
 </head>
 <body>
 
     <div class="table-container">
-        
-        <!-- 奥：子D -->
+
+        <!-- 奥：D -->
         <div class="player-box" id="p-top">
             <div class="rotate-wrapper">
                 <span class="player-tag" id="tag-3" onclick="setDealer(3)">子 D</span>
-                <div class="player-score" id="score-3">30,000</div>
+                <div class="player-score" id="score-3" onclick="toggleRiichi(3)">30,000</div>
+                <span class="riichi-badge" id="riichi-3">リーチ</span>
+                <div class="riichi-hint">点数をタップでリーチ</div>
             </div>
         </div>
 
-        <!-- 左：親A -->
+        <!-- 左：A -->
         <div class="player-box" id="p-left">
             <div class="rotate-wrapper">
                 <span class="player-tag parent" id="tag-0" onclick="setDealer(0)">親 A</span>
-                <div class="player-score" id="score-0">30,000</div>
+                <div class="player-score" id="score-0" onclick="toggleRiichi(0)">30,000</div>
+                <span class="riichi-badge" id="riichi-0">リーチ</span>
+                <div class="riichi-hint">点数をタップでリーチ</div>
             </div>
         </div>
 
         <!-- 中央：操作パネル ＆ 点数早見表 -->
         <div class="center-panel">
+            <div class="status-line">
+                <span id="round-label">東1局</span>
+                <span id="honba-label">0本場</span>
+                <span id="kyotaku-label">供託 0本</span>
+            </div>
             <div class="panel-header">
-                <select id="winner">
+                <select id="winner" onchange="onWinnerChange()">
                     <option value="0">勝者: A (左)</option>
                     <option value="1">勝者: B (下)</option>
                     <option value="2">勝者: C (右)</option>
                     <option value="3">勝者: D (奥)</option>
                 </select>
-                <select id="win-type" onchange="toggleLoserSelect()">
+                <select id="win-type" onchange="onWinTypeChange()">
                     <option value="tsumo">ツモ</option>
                     <option value="ron">ロン</option>
                 </select>
@@ -252,8 +446,8 @@
                     <option value="2">放銃: C (右)</option>
                     <option value="3">放銃: D (奥)</option>
                 </select>
-                
-                <!-- 親・子 早見表切り替えタブ -->
+
+                <!-- 親・子 早見表切り替えタブ（通常は勝者に連動） -->
                 <div class="table-toggle">
                     <button id="tab-child" class="active" onclick="switchTable('child')">子</button>
                     <button id="tab-parent" onclick="switchTable('parent')">親</button>
@@ -265,67 +459,106 @@
                 <div class="score-matrix" id="matrix-container">
                     <!-- JavaScriptでここにテーブルが自動動的生成されます -->
                 </div>
-                <!-- 満貫以上のスピード選択 -->
-                <div class="mangan-buttons">
-                    <button onclick="selectManganDirect(8000, '満貫')">満貫</button>
-                    <button onclick="selectManganDirect(12000, '跳満')">跳満</button>
-                    <button onclick="selectManganDirect(16000, '倍満')">倍満</button>
-                    <button onclick="selectManganDirect(24000, '三倍満')">三倍満</button>
-                    <button onclick="selectManganDirect(32000, '役満')">役満</button>
+                <!-- 満貫以上のスピード選択（勝者が親かどうかで自動切替） -->
+                <div class="mangan-buttons" id="mangan-container">
+                    <!-- JavaScriptで生成されます -->
                 </div>
             </div>
 
             <div class="panel-footer">
                 <div class="selection-preview" id="preview-text">選択: なし</div>
-                <button class="submit-btn" onclick="movePoints()">在庫に保存</button>
+                <button class="submit-btn" onclick="movePoints()">確定</button>
+            </div>
+
+            <div class="sub-actions">
+                <button onclick="openDraw()">流局</button>
+                <button id="undo-btn" onclick="undo()" disabled>取り消し</button>
+            </div>
+
+            <!-- 流局時のテンパイ選択パネル -->
+            <div class="draw-overlay" id="draw-overlay">
+                <h3>流局 - テンパイを選択</h3>
+                <div class="tenpai-grid">
+                    <button id="tenpai-0" onclick="toggleTenpai(0)">A (左)</button>
+                    <button id="tenpai-1" onclick="toggleTenpai(1)">B (下)</button>
+                    <button id="tenpai-2" onclick="toggleTenpai(2)">C (右)</button>
+                    <button id="tenpai-3" onclick="toggleTenpai(3)">D (奥)</button>
+                </div>
+                <div class="draw-actions">
+                    <button class="draw-cancel" onclick="closeDraw()">キャンセル</button>
+                    <button class="draw-confirm" onclick="confirmDraw()">流局を確定</button>
+                </div>
             </div>
         </div>
 
-        <!-- 右：子C -->
+        <!-- 右：C -->
         <div class="player-box" id="p-right">
             <div class="rotate-wrapper">
                 <span class="player-tag" id="tag-2" onclick="setDealer(2)">子 C</span>
-                <div class="player-score" id="score-2">30,000</div>
+                <div class="player-score" id="score-2" onclick="toggleRiichi(2)">30,000</div>
+                <span class="riichi-badge" id="riichi-2">リーチ</span>
+                <div class="riichi-hint">点数をタップでリーチ</div>
             </div>
         </div>
 
-        <!-- 左下：スコア結果履歴 -->
+        <!-- 左下：履歴 -->
         <div class="corner-actions" id="action-left-bottom">
             <div class="result-view" id="final-results"></div>
         </div>
 
-        <!-- 手前：子B -->
+        <!-- 手前：B -->
         <div class="player-box" id="p-bottom">
             <div class="rotate-wrapper">
                 <span class="player-tag" id="tag-1" onclick="setDealer(1)">子 B</span>
-                <div class="player-score" id="score-1">30,000</div>
+                <div class="player-score" id="score-1" onclick="toggleRiichi(1)">30,000</div>
+                <span class="riichi-badge" id="riichi-1">リーチ</span>
+                <div class="riichi-hint">点数をタップでリーチ</div>
             </div>
         </div>
 
-        <!-- 右下：対局終了ボタン -->
+        <!-- 右下：対局終了・新規対局ボタン -->
         <div class="corner-actions" id="action-right-bottom">
             <button class="calc-btn" onclick="endGame()">対局終了</button>
+            <button class="reset-btn" onclick="resetGame()">新規対局</button>
         </div>
 
     </div>
 
     <script>
-        let scores = [30000, 30000, 30000, 30000];
-        let currentDealer = 0; 
-        let currentTableMode = 'child'; // 'child' または 'parent'
-        let selectedPoints = 0; // 選択された点数の保管
-
-        const returnPoints = 30000; 
-        const uma = [30, 10, -10, -30]; 
+        const START_SCORE = 30000;
+        const returnPoints = 30000;
+        const uma = [30, 10, -10, -30];
         const labels = ['A(左)', 'B(下)', 'C(右)', 'D(奥)'];
+        const shortLabels = ['A', 'B', 'C', 'D'];
+        const STORAGE_KEY = 'mahjongCounterV2';
 
-        // 画像(image_2, image_3)を忠実に再現した点数データセット
-        // [ロン点数, ツモ支払い文言]
+        // 対局状態
+        let scores = [START_SCORE, START_SCORE, START_SCORE, START_SCORE];
+        let currentDealer = 0;
+        let honba = 0;          // 積み棒（本場）
+        let kyotaku = 0;        // 供託リーチ棒の本数（1本=1000点）
+        let roundIndex = 0;     // 0=東1局 〜 7=南4局
+        let riichi = [false, false, false, false];
+        let logEntries = [];    // 対局履歴
+        let undoStack = [];     // 取り消し用スナップショット
+        let sidePanelMode = 'log'; // 'log' または 'result'
+        let resultHtml = '';
+
+        let currentTableMode = 'child'; // 'child' または 'parent'
+        // 選択中の点数: { label, ron, tsumoChild, tsumoParent, tsumoAll }
+        // 子ツモ: 親が tsumoParent、子が tsumoChild を支払う
+        // 親ツモ: 全員が tsumoAll を支払う
+        let selected = null;
+        let tenpaiSelection = [false, false, false, false];
+
+        // 点数早見表データ（画像準拠） [ロン点数, ツモ支払い文言]
+        // 子の文言は「子の支払い/親の支払い」、親の文言は「全員の支払い（オール）」
         const scoreData = {
             child: {
                 headers: ['符', '1翻', '2翻', '3翻', '4翻'],
                 rows: [
                     ['20符', {p:0, txt:'なし'}, {p:1300, txt:'400/700'}, {p:2600, txt:'700/1300'}, {p:5200, txt:'1300/2600'}],
+                    ['25符', {p:0, txt:'なし'}, {p:1600, txt:'400/800'}, {p:3200, txt:'800/1600'}, {p:6400, txt:'1600/3200'}],
                     ['30符', {p:1000, txt:'300/500'}, {p:2000, txt:'500/1000'}, {p:3900, txt:'1000/2000'}, {p:7700, txt:'2000/3900'}],
                     ['40符', {p:1300, txt:'400/700'}, {p:2600, txt:'700/1300'}, {p:5200, txt:'1300/2600'}, {p:8000, txt:'満貫'}],
                     ['50符', {p:1600, txt:'400/800'}, {p:3200, txt:'800/1600'}, {p:6400, txt:'1600/3200'}, {p:8000, txt:'満貫'}],
@@ -337,6 +570,7 @@
                 headers: ['符', '1翻', '2翻', '3翻', '4翻'],
                 rows: [
                     ['20符', {p:0, txt:'なし'}, {p:2000, txt:'700オ'}, {p:3900, txt:'1300オ'}, {p:7700, txt:'2600オ'}],
+                    ['25符', {p:0, txt:'なし'}, {p:2400, txt:'800オ'}, {p:4800, txt:'1600オ'}, {p:9600, txt:'3200オ'}],
                     ['30符', {p:1500, txt:'500オ'}, {p:2900, txt:'1000オ'}, {p:5800, txt:'2000オ'}, {p:11600, txt:'3900オ'}],
                     ['40符', {p:2000, txt:'700オ'}, {p:3900, txt:'1300オ'}, {p:7700, txt:'2600オ'}, {p:12000, txt:'満貫'}],
                     ['50符', {p:2400, txt:'800オ'}, {p:4800, txt:'1600オ'}, {p:9600, txt:'3200オ'}, {p:12000, txt:'満貫'}],
@@ -346,13 +580,105 @@
             }
         };
 
-        // 早見表グリッドの描画処理
+        // 満貫以上のデータ（勝者が親かどうかで切り替わる）
+        const manganData = {
+            child: [
+                { name: '満貫',   ron: 8000,  tsumoChild: 2000, tsumoParent: 4000 },
+                { name: '跳満',   ron: 12000, tsumoChild: 3000, tsumoParent: 6000 },
+                { name: '倍満',   ron: 16000, tsumoChild: 4000, tsumoParent: 8000 },
+                { name: '三倍満', ron: 24000, tsumoChild: 6000, tsumoParent: 12000 },
+                { name: '役満',   ron: 32000, tsumoChild: 8000, tsumoParent: 16000 }
+            ],
+            parent: [
+                { name: '満貫',   ron: 12000, tsumoAll: 4000 },
+                { name: '跳満',   ron: 18000, tsumoAll: 6000 },
+                { name: '倍満',   ron: 24000, tsumoAll: 8000 },
+                { name: '三倍満', ron: 36000, tsumoAll: 12000 },
+                { name: '役満',   ron: 48000, tsumoAll: 16000 }
+            ]
+        };
+
+        function roundLabel() {
+            const wind = roundIndex < 4 ? '東' : '南';
+            return `${wind}${(roundIndex % 4) + 1}局`;
+        }
+
+        function winnerIndex() { return parseInt(document.getElementById('winner').value); }
+        function winnerIsDealer() { return winnerIndex() === currentDealer; }
+
+        // ---------- 状態の保存・復元・取り消し ----------
+        function snapshot() {
+            return JSON.stringify({
+                scores, currentDealer, honba, kyotaku, roundIndex,
+                riichi, logEntries, sidePanelMode, resultHtml
+            });
+        }
+
+        function restore(json) {
+            const s = JSON.parse(json);
+            scores = s.scores;
+            currentDealer = s.currentDealer;
+            honba = s.honba;
+            kyotaku = s.kyotaku;
+            roundIndex = s.roundIndex;
+            riichi = s.riichi;
+            logEntries = s.logEntries;
+            sidePanelMode = s.sidePanelMode;
+            resultHtml = s.resultHtml;
+        }
+
+        function pushUndo() {
+            undoStack.push(snapshot());
+            if (undoStack.length > 100) undoStack.shift();
+        }
+
+        function undo() {
+            if (undoStack.length === 0) return;
+            restore(undoStack.pop());
+            clearSelection();
+            saveState();
+            syncTableToWinner();
+            updateDisplay();
+        }
+
+        function saveState() {
+            try { localStorage.setItem(STORAGE_KEY, snapshot()); } catch (e) { /* 保存できない環境では無視 */ }
+        }
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) { restore(saved); return true; }
+            } catch (e) { /* 無視 */ }
+            return false;
+        }
+
+        function addLog(text) {
+            logEntries.push(`${roundLabel()} ${text}`);
+            if (logEntries.length > 50) logEntries.shift();
+        }
+
+        // ---------- 早見表 ----------
+        // セルの文言からツモ支払いを取り出す
+        function parseTsumo(cellData, mode) {
+            if (cellData.txt === '満貫') {
+                return mode === 'parent'
+                    ? { tsumoAll: 4000 }
+                    : { tsumoChild: 2000, tsumoParent: 4000 };
+            }
+            if (mode === 'parent') {
+                const all = parseInt(cellData.txt.replace('オ', ''), 10);
+                return { tsumoAll: all };
+            }
+            const parts = cellData.txt.split('/');
+            return { tsumoChild: parseInt(parts[0], 10), tsumoParent: parseInt(parts[1], 10) };
+        }
+
         function renderMatrix() {
             const container = document.getElementById('matrix-container');
             container.innerHTML = '';
             const data = scoreData[currentTableMode];
 
-            // ヘッダー生成 (符, 1翻, 2翻...)
             data.headers.forEach(h => {
                 const cell = document.createElement('div');
                 cell.className = 'matrix-cell header';
@@ -360,37 +686,59 @@
                 container.appendChild(cell);
             });
 
-            // 行データ生成
             data.rows.forEach(row => {
-                // 符（縦ヘッダー）
                 const sideCell = document.createElement('div');
                 sideCell.className = 'matrix-cell side-header';
                 sideCell.innerText = row[0];
                 container.appendChild(sideCell);
 
-                // 各マスの点数
-                for(let i = 1; i <= 4; i++) {
+                for (let i = 1; i <= 4; i++) {
                     const cellData = row[i];
                     const cell = document.createElement('div');
                     cell.className = 'matrix-cell';
-                    
+
                     if (cellData.p === 0) {
                         cell.innerHTML = `<span class="cell-main">-</span>`;
                     } else {
-                        // ロン点数をベース表示し、下段にツモ文字を配置(画像準拠)
                         let displayPoints = cellData.p;
-                        // 親の満貫補正
                         if (currentTableMode === 'parent' && cellData.txt === '満貫') displayPoints = 12000;
 
                         cell.innerHTML = `
                             <span class="cell-main">${displayPoints.toLocaleString()}</span>
                             <span class="cell-sub">${cellData.txt}</span>
                         `;
-                        // タップしたときのイベント設定
-                        cell.onclick = () => selectPointsFromMatrix(displayPoints, row[0], data.headers[i]);
+                        const mode = currentTableMode;
+                        cell.onclick = () => {
+                            const tsumo = parseTsumo(cellData, mode);
+                            selectPoints({
+                                label: `${row[0]} ${data.headers[i]}`,
+                                ron: displayPoints,
+                                ...tsumo
+                            });
+                            document.querySelectorAll('.matrix-cell.selected').forEach(el => el.classList.remove('selected'));
+                            document.querySelectorAll('.mangan-buttons button.selected').forEach(el => el.classList.remove('selected'));
+                            cell.classList.add('selected');
+                        };
                     }
                     container.appendChild(cell);
                 }
+            });
+        }
+
+        function renderManganButtons() {
+            const container = document.getElementById('mangan-container');
+            container.innerHTML = '';
+            const mode = winnerIsDealer() ? 'parent' : 'child';
+            manganData[mode].forEach(item => {
+                const btn = document.createElement('button');
+                btn.innerText = item.name;
+                btn.onclick = () => {
+                    selectPoints({ label: item.name, ron: item.ron, tsumoChild: item.tsumoChild, tsumoParent: item.tsumoParent, tsumoAll: item.tsumoAll });
+                    document.querySelectorAll('.matrix-cell.selected').forEach(el => el.classList.remove('selected'));
+                    document.querySelectorAll('.mangan-buttons button.selected').forEach(el => el.classList.remove('selected'));
+                    btn.classList.add('selected');
+                };
+                container.appendChild(btn);
             });
         }
 
@@ -401,42 +749,100 @@
             renderMatrix();
         }
 
-        function selectPointsFromMatrix(pts, fu, han) {
-            selectedPoints = pts;
-            document.getElementById('preview-text').innerText = `${fu} ${han} ➡️ ${pts}点`;
+        // 早見表と満貫ボタンを「勝者が親かどうか」に合わせる
+        function syncTableToWinner() {
+            switchTable(winnerIsDealer() ? 'parent' : 'child');
+            renderManganButtons();
         }
 
-        function selectManganDirect(pts, name) {
-            selectedPoints = pts;
-            document.getElementById('preview-text').innerText = `直選 ➡️ ${name}(${pts}点)`;
+        function selectPoints(sel) {
+            selected = sel;
+            refreshPreview();
         }
 
+        function clearSelection() {
+            selected = null;
+            document.querySelectorAll('.matrix-cell.selected').forEach(el => el.classList.remove('selected'));
+            document.querySelectorAll('.mangan-buttons button.selected').forEach(el => el.classList.remove('selected'));
+            refreshPreview();
+        }
+
+        // 確定前に、誰が何点払うかまでプレビューする
+        function refreshPreview() {
+            const el = document.getElementById('preview-text');
+            if (!selected) { el.innerText = '選択: なし'; return; }
+            const winner = winnerIndex();
+            const type = document.getElementById('win-type').value;
+            const honbaPts = honba * (type === 'ron' ? 300 : 100);
+            let text = `${shortLabels[winner]} ${selected.label}`;
+            if (type === 'ron') {
+                text += ` ロン ${selected.ron.toLocaleString()}点`;
+                if (honba > 0) text += `＋本場${(honba * 300).toLocaleString()}`;
+            } else if (winnerIsDealer()) {
+                text += ` ツモ ${selected.tsumoAll.toLocaleString()}オール`;
+                if (honba > 0) text += `＋各${(honba * 100).toLocaleString()}`;
+            } else {
+                text += ` ツモ 子${selected.tsumoChild.toLocaleString()}/親${selected.tsumoParent.toLocaleString()}`;
+                if (honba > 0) text += `＋各${(honba * 100).toLocaleString()}`;
+            }
+            if (kyotaku > 0) text += `＋供託${(kyotaku * 1000).toLocaleString()}`;
+            el.innerText = text;
+        }
+
+        // ---------- 表示 ----------
         function updateDisplay() {
-            for(let i = 0; i < 4; i++) {
+            for (let i = 0; i < 4; i++) {
                 const scoreEl = document.getElementById(`score-${i}`);
                 scoreEl.innerText = scores[i].toLocaleString();
-                if(scores[i] < 0) {
-                    scoreEl.innerText += " (トビ)";
-                    scoreEl.style.color = "#ff4d4d";
+                if (scores[i] < 0) {
+                    scoreEl.innerText += ' (トビ)';
+                    scoreEl.style.color = '#ff4d4d';
                 } else {
-                    scoreEl.style.color = "#333";
+                    scoreEl.style.color = '#333';
                 }
                 const tagEl = document.getElementById(`tag-${i}`);
                 if (i === currentDealer) {
-                    tagEl.innerText = `親 ${labels[i].charAt(0)}`;
+                    tagEl.innerText = `親 ${shortLabels[i]}`;
                     tagEl.classList.add('parent');
                 } else {
-                    tagEl.innerText = `子 ${labels[i].charAt(0)}`;
+                    tagEl.innerText = `子 ${shortLabels[i]}`;
                     tagEl.classList.remove('parent');
                 }
+                document.getElementById(`riichi-${i}`).classList.toggle('on', riichi[i]);
             }
+            document.getElementById('round-label').innerText = roundLabel();
+            document.getElementById('honba-label').innerText = `${honba}本場`;
+            document.getElementById('kyotaku-label').innerText = `供託 ${kyotaku}本`;
+            document.getElementById('undo-btn').disabled = undoStack.length === 0;
+
+            const sideEl = document.getElementById('final-results');
+            if (sidePanelMode === 'result') {
+                sideEl.innerHTML = resultHtml;
+            } else {
+                const recent = logEntries.slice(-8);
+                sideEl.innerHTML = recent.length
+                    ? '<strong>履歴</strong><br>' + recent.join('<br>')
+                    : '';
+            }
+            refreshPreview();
         }
 
         function setDealer(playerIndex) {
             currentDealer = playerIndex;
-            // 親変更に連動して早見表も自動で親・子モードを切り替える親切設計
-            switchTable(playerIndex === parseInt(document.getElementById('winner').value) ? 'parent' : 'child');
+            clearSelection();
+            syncTableToWinner();
             updateDisplay();
+        }
+
+        function onWinnerChange() {
+            clearSelection();
+            syncTableToWinner();
+            updateDisplay();
+        }
+
+        function onWinTypeChange() {
+            toggleLoserSelect();
+            refreshPreview();
         }
 
         function toggleLoserSelect() {
@@ -444,70 +850,211 @@
             document.getElementById('loser').style.display = (type === 'ron') ? 'block' : 'none';
         }
 
-        function movePoints() {
-            const winner = parseInt(document.getElementById('winner').value);
-            const type = document.getElementById('win-type').value;
-            let amount = selectedPoints;
+        // ---------- リーチ（供託） ----------
+        function toggleRiichi(i) {
+            pushUndo();
+            if (riichi[i]) {
+                // 同じ局内なら取り消して返金
+                riichi[i] = false;
+                scores[i] += 1000;
+                kyotaku -= 1;
+                addLog(`${shortLabels[i]} リーチ取り消し`);
+            } else {
+                if (scores[i] < 1000) { undoStack.pop(); return alert('点数が足りずリーチできません'); }
+                riichi[i] = true;
+                scores[i] -= 1000;
+                kyotaku += 1;
+                addLog(`${shortLabels[i]} リーチ`);
+            }
+            sidePanelMode = 'log';
+            saveState();
+            updateDisplay();
+        }
 
-            if (amount <= 0) return alert("早見表のマスをタップして点数を選んでください");
+        // ---------- 親の移動 ----------
+        function advanceDealer() {
+            currentDealer = (currentDealer + 1) % 4;
+            if (roundIndex < 7) roundIndex += 1;
+        }
+
+        // ---------- 点数移動 ----------
+        function movePoints() {
+            if (!selected) return alert('早見表のマスをタップして点数を選んでください');
+            const winner = winnerIndex();
+            const type = document.getElementById('win-type').value;
 
             if (type === 'ron') {
                 const loser = parseInt(document.getElementById('loser').value);
-                if (winner === loser) return alert("勝者と放銃者が同じです");
-                scores[winner] += amount;
-                scores[loser] -= amount;
-            } else {
-                if (winner === currentDealer) {
-                    let childPay = Math.ceil((amount / 3) / 100) * 100;
-                    amount = childPay * 3; 
-                    for(let i = 0; i < 4; i++) {
-                        if (i === winner) scores[winner] += amount;
-                        else scores[i] -= childPay;
-                    }
-                } else {
-                    let parentPay = Math.ceil((amount / 2) / 100) * 100;
-                    let childPay = Math.ceil((amount / 4) / 100) * 100;
-                    for(let i = 0; i < 4; i++) {
-                        if (i === winner) {
-                            scores[winner] += (parentPay + (childPay * 2));
-                        } else if (i === currentDealer) {
-                            scores[i] -= parentPay;
-                        } else {
-                            scores[i] -= childPay;
-                        }
-                    }
-                }
+                if (winner === loser) return alert('勝者と放銃者が同じです');
             }
 
-            updateDisplay();
-            // 選択状態のリセット
-            selectedPoints = 0;
-            document.getElementById('preview-text').innerText = "選択: なし";
+            pushUndo();
+            const kyotakuPts = kyotaku * 1000;
+            let logText = '';
 
-            if (scores.some(s => s < 0)) alert("トビが発生しました！");
+            if (type === 'ron') {
+                const loser = parseInt(document.getElementById('loser').value);
+                const total = selected.ron + honba * 300;
+                scores[winner] += total + kyotakuPts;
+                scores[loser] -= total;
+                logText = `${shortLabels[winner]} ロン ${selected.label} ${total.toLocaleString()}点（放銃 ${shortLabels[loser]}）`;
+            } else if (winner === currentDealer) {
+                const each = selected.tsumoAll + honba * 100;
+                for (let i = 0; i < 4; i++) {
+                    if (i === winner) scores[winner] += each * 3 + kyotakuPts;
+                    else scores[i] -= each;
+                }
+                logText = `${shortLabels[winner]} ツモ ${selected.label} ${each.toLocaleString()}オール`;
+            } else {
+                const parentPay = selected.tsumoParent + honba * 100;
+                const childPay = selected.tsumoChild + honba * 100;
+                for (let i = 0; i < 4; i++) {
+                    if (i === winner) scores[winner] += parentPay + childPay * 2 + kyotakuPts;
+                    else if (i === currentDealer) scores[i] -= parentPay;
+                    else scores[i] -= childPay;
+                }
+                logText = `${shortLabels[winner]} ツモ ${selected.label} 子${childPay.toLocaleString()}/親${parentPay.toLocaleString()}`;
+            }
+            if (kyotakuPts > 0) logText += `＋供託${kyotakuPts.toLocaleString()}`;
+
+            kyotaku = 0;
+            riichi = [false, false, false, false];
+
+            // 親のアガりは連荘（本場+1）、子のアガりは親が下りて本場リセット
+            if (winner === currentDealer) {
+                honba += 1;
+            } else {
+                honba = 0;
+                advanceDealer();
+            }
+
+            addLog(logText);
+            sidePanelMode = 'log';
+            clearSelection();
+            syncTableToWinner();
+            saveState();
+            updateDisplay();
+
+            if (scores.some(s => s < 0)) alert('トビが発生しました！');
         }
 
+        // ---------- 流局 ----------
+        function openDraw() {
+            tenpaiSelection = [false, false, false, false];
+            for (let i = 0; i < 4; i++) {
+                document.getElementById(`tenpai-${i}`).classList.remove('on');
+            }
+            document.getElementById('draw-overlay').classList.add('open');
+        }
+
+        function closeDraw() {
+            document.getElementById('draw-overlay').classList.remove('open');
+        }
+
+        function toggleTenpai(i) {
+            tenpaiSelection[i] = !tenpaiSelection[i];
+            document.getElementById(`tenpai-${i}`).classList.toggle('on', tenpaiSelection[i]);
+        }
+
+        function confirmDraw() {
+            pushUndo();
+            const tenpaiCount = tenpaiSelection.filter(Boolean).length;
+            let logText = '流局';
+
+            if (tenpaiCount >= 1 && tenpaiCount <= 3) {
+                const gain = tenpaiCount === 2 ? 1500 : (tenpaiCount === 1 ? 3000 : 1000);
+                const loss = tenpaiCount === 2 ? 1500 : (tenpaiCount === 1 ? 1000 : 3000);
+                for (let i = 0; i < 4; i++) {
+                    scores[i] += tenpaiSelection[i] ? gain : -loss;
+                }
+                const names = tenpaiSelection.map((t, i) => t ? shortLabels[i] : null).filter(Boolean).join('・');
+                logText += `（テンパイ ${names}）`;
+            } else {
+                logText += tenpaiCount === 4 ? '（全員テンパイ）' : '（全員ノーテン）';
+            }
+
+            // 流局は本場+1。親がテンパイなら連荘、ノーテンなら親が下りる
+            honba += 1;
+            if (!tenpaiSelection[currentDealer]) {
+                advanceDealer();
+            }
+
+            riichi = [false, false, false, false];
+            // 供託は次の局へ持ち越し
+            addLog(logText);
+            sidePanelMode = 'log';
+            clearSelection();
+            syncTableToWinner();
+            saveState();
+            updateDisplay();
+            closeDraw();
+
+            if (scores.some(s => s < 0)) alert('トビが発生しました！');
+        }
+
+        // ---------- 対局終了（同点はウマを按分） ----------
         function endGame() {
-            let playerData = scores.map((score, index) => ({ index, score }));
+            const playerData = scores.map((score, index) => ({ index, score }));
             playerData.sort((a, b) => b.score - a.score);
-            let finalScores = new Array(4);
-            playerData.forEach((player, rank) => {
-                let base = (player.score - returnPoints) / 1000;
-                let rankUma = uma[rank];
-                finalScores[player.index] = (base + rankUma).toFixed(1);
-            });
+
+            const finalScores = new Array(4);
+            const ranks = new Array(4);
+            let r = 0;
+            while (r < 4) {
+                let j = r;
+                while (j + 1 < 4 && playerData[j + 1].score === playerData[r].score) j++;
+                // r位〜j位が同点: その順位分のウマを平均して分ける
+                let umaSum = 0;
+                for (let k = r; k <= j; k++) umaSum += uma[k];
+                const avgUma = umaSum / (j - r + 1);
+                for (let k = r; k <= j; k++) {
+                    const p = playerData[k];
+                    const base = (p.score - returnPoints) / 1000;
+                    finalScores[p.index] = base + avgUma;
+                    ranks[p.index] = r + 1;
+                }
+                r = j + 1;
+            }
+
             const now = new Date();
             const dateStr = `${now.getMonth() + 1}/${now.getDate()}`;
-            let resultHtml = `<strong>結果 (${dateStr})</strong><br>`;
-            for(let i = 0; i < 4; i++) {
-                let sign = parseFloat(finalScores[i]) > 0 ? "+" : "";
-                resultHtml += `${labels[i].charAt(0)}:${sign}${finalScores[i]}<br>`;
-            }
-            document.getElementById('final-results').innerHTML = resultHtml;
+            let html = `<strong>結果 (${dateStr})</strong><br>`;
+            const order = [0, 1, 2, 3].sort((a, b) => ranks[a] - ranks[b] || a - b);
+            order.forEach(i => {
+                const v = finalScores[i];
+                const sign = v > 0 ? '+' : '';
+                html += `${ranks[i]}位 ${shortLabels[i]}: ${sign}${v.toFixed(1)}<br>`;
+            });
+            resultHtml = html;
+            sidePanelMode = 'result';
+            saveState();
+            updateDisplay();
         }
 
-        // 初期描画
-        renderMatrix();
+        // ---------- 新規対局 ----------
+        function resetGame() {
+            if (!confirm('点数をリセットして新しい対局を始めますか？')) return;
+            scores = [START_SCORE, START_SCORE, START_SCORE, START_SCORE];
+            currentDealer = 0;
+            honba = 0;
+            kyotaku = 0;
+            roundIndex = 0;
+            riichi = [false, false, false, false];
+            logEntries = [];
+            undoStack = [];
+            sidePanelMode = 'log';
+            resultHtml = '';
+            clearSelection();
+            syncTableToWinner();
+            saveState();
+            updateDisplay();
+        }
+
+        // ---------- 初期描画（保存済みの対局があれば復元） ----------
+        loadState();
+        document.getElementById('winner').value = '0';
+        toggleLoserSelect();
+        syncTableToWinner();
         updateDisplay();
     </script>
 </body>
