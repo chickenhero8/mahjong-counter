@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>麻雀スコアカウンター - 早見表タップ入力版</title>
-    <style>
+<style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background-color: #2c3e50;
@@ -16,8 +16,11 @@
             align-items: center;
             width: 100vw;
             height: 100vh;
+            height: 100dvh;
             overflow: hidden;
             box-sizing: border-box;
+            touch-action: manipulation;
+            -webkit-text-size-adjust: 100%;
         }
 
         .table-container {
@@ -29,8 +32,8 @@
             box-sizing: border-box;
             padding: 15px;
             display: grid;
-            grid-template-columns: 1fr 1.8fr 1fr;
-            grid-template-rows: 1fr 2.2fr 1fr;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr);
+            grid-template-rows: minmax(0, 1fr) minmax(0, 2.2fr) minmax(0, 1fr);
             gap: 15px;
         }
 
@@ -48,6 +51,9 @@
             box-sizing: border-box;
             width: 100%;
             height: 100%;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
         }
 
         #p-top .rotate-wrapper { transform: rotate(180deg); }
@@ -62,6 +68,7 @@
             align-items: center;
             width: 100%;
             height: 100%;
+            min-width: 0;
         }
 
         .player-tag {
@@ -74,16 +81,18 @@
             cursor: pointer;
             margin-bottom: 5px;
             user-select: none;
+            white-space: nowrap;
         }
         .player-tag.parent { background: #d32f2f; }
 
         .player-score {
-            font-size: 32px;
+            font-size: clamp(17px, 3.4vmin, 32px);
             font-weight: bold;
-            letter-spacing: 2px;
+            letter-spacing: 1px;
             font-family: monospace;
             cursor: pointer;
             user-select: none;
+            white-space: nowrap;
         }
 
         .riichi-badge {
@@ -95,9 +104,10 @@
             background: #e65100;
             padding: 2px 8px;
             border-radius: 8px;
+            white-space: nowrap;
         }
         .riichi-badge.on { display: inline-block; }
-        .riichi-hint { font-size: 9px; color: #888; margin-top: 2px; }
+        .riichi-hint { font-size: 9px; color: #888; margin-top: 2px; white-space: nowrap; }
 
         #p-top    { grid-column: 2 / 3; grid-row: 1 / 2; }
         #p-left   { grid-column: 1 / 2; grid-row: 2 / 3; }
@@ -118,6 +128,8 @@
             gap: 6px;
             overflow: hidden;
             position: relative;
+            min-width: 0;
+            min-height: 0;
         }
 
         .status-line {
@@ -130,6 +142,7 @@
             background: #e8f5e9;
             border-radius: 6px;
             padding: 4px 8px;
+            white-space: nowrap;
         }
 
         .panel-header {
@@ -138,7 +151,7 @@
             align-items: center;
             flex-wrap: wrap;
         }
-        .panel-header select { padding: 4px; font-size: 13px; }
+        .panel-header select { padding: 4px; font-size: 13px; min-width: 0; }
 
         /* 親・子タブボタン（早見表切り替え用） */
         .table-toggle {
@@ -167,17 +180,19 @@
             gap: 6px;
             flex: 1;
             min-height: 0;
+            min-width: 0;
         }
 
         .score-matrix {
             display: grid;
-            grid-template-columns: 0.7fr repeat(4, 1fr);
-            grid-template-rows: repeat(8, 1fr); /* ヘッダー、20符〜70符＋25符 */
+            grid-template-columns: minmax(0, 0.7fr) repeat(4, minmax(0, 1fr));
+            grid-template-rows: repeat(8, minmax(0, 1fr)); /* ヘッダー、20符〜70符＋25符 */
             gap: 2px;
             background: #ccc;
             padding: 2px;
             border-radius: 6px;
             flex: 1;
+            min-width: 0;
         }
 
         .matrix-cell {
@@ -191,14 +206,17 @@
             cursor: pointer;
             text-align: center;
             user-select: none;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
         }
         .matrix-cell.header { background: #f8f9fa; color: #555; cursor: default; font-size: 10px; }
         .matrix-cell.side-header { background: #f1f3f5; color: #555; cursor: default; }
         .matrix-cell:not(.header):not(.side-header):active { background: #e0e0e0; }
         .matrix-cell.selected { background: #ffe082; }
 
-        .cell-main { color: #111; }
-        .cell-sub { font-size: 8px; color: #666; transform: scale(0.9); }
+        .cell-main { color: #111; white-space: nowrap; }
+        .cell-sub { font-size: 8px; color: #666; transform: scale(0.9); white-space: nowrap; }
 
         /* 満貫以上のサイド固定ボタン */
         .mangan-buttons {
@@ -206,6 +224,7 @@
             flex-direction: column;
             gap: 3px;
             width: 62px;
+            flex-shrink: 0;
         }
         .mangan-buttons button {
             flex: 1;
@@ -234,6 +253,7 @@
             padding: 6px;
             border-radius: 6px;
             text-align: center;
+            min-width: 0;
         }
         .submit-btn { background: #28a745; color: white; font-weight: bold; border: none; padding: 8px 20px; font-size: 15px; cursor: pointer; flex: 1; }
 
@@ -285,12 +305,97 @@
         .draw-cancel { background: #e2e8f0; color: #333; }
 
         /* 四隅 */
-        .corner-actions { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; }
+        .corner-actions { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; min-width: 0; min-height: 0; }
         #action-left-bottom { grid-column: 1 / 2; grid-row: 3 / 4; }
         #action-right-bottom { grid-column: 3 / 4; grid-row: 3 / 4; }
         .calc-btn { background: #007bff; color: white; border: none; font-weight: bold; padding: 10px; cursor: pointer; }
         .reset-btn { background: #6c757d; color: white; border: none; font-weight: bold; padding: 10px; cursor: pointer; }
         .result-view { color: white; font-size: 12px; text-align: center; line-height: 1.5; max-height: 100%; overflow-y: auto; }
+
+        /* ===== スマホ向け縦積みレイアウト（画面が小さいとき） =====
+           卓型の3列配置をやめ、上から「奥→左・右→手前」のプレイヤー帯、
+           その下に大きな点数表を置く。ページは縦スクロールする。 */
+        @media (max-width: 700px), (max-height: 500px) {
+            body {
+                display: block;
+                height: auto;
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+
+            .table-container {
+                grid-template-columns: 1fr 1fr;
+                grid-template-rows: none;
+                grid-template-areas:
+                    "top top"
+                    "left right"
+                    "bottom bottom"
+                    "center center"
+                    "hist act";
+                height: auto;
+                min-height: 100dvh;
+                border-width: 6px;
+                padding: 8px;
+                gap: 8px;
+            }
+
+            #p-top    { grid-area: top; }
+            #p-left   { grid-area: left; }
+            #p-right  { grid-area: right; }
+            #p-bottom { grid-area: bottom; }
+            .center-panel { grid-area: center; }
+            #action-left-bottom { grid-area: hist; }
+            #action-right-bottom { grid-area: act; }
+
+            /* スマホでは全員が同じ向きで読めるように回転を解除 */
+            #p-top .rotate-wrapper,
+            #p-left .rotate-wrapper,
+            #p-right .rotate-wrapper,
+            #p-bottom .rotate-wrapper { transform: none; }
+
+            .player-box { padding: 6px 8px; height: auto; }
+            .rotate-wrapper { flex-direction: row; gap: 10px; height: auto; }
+            .player-tag { margin-bottom: 0; font-size: 13px; }
+            .player-score { font-size: 24px; letter-spacing: 0; }
+            .riichi-badge { margin-top: 0; }
+            .riichi-hint { display: none; }
+
+            .center-panel { padding: 8px; gap: 8px; overflow: visible; height: auto; }
+
+            .status-line { font-size: 14px; flex-wrap: wrap; gap: 2px 12px; }
+
+            .panel-header { gap: 6px; }
+            .panel-header select { font-size: 16px; padding: 9px 4px; flex: 1; }
+            #winner { flex: 1.5; }
+            .table-toggle button { padding: 9px 14px; font-size: 15px; }
+
+            /* 点数表を横幅いっぱいに大きくし、満貫ボタンは下に横並び */
+            .matrix-layout { flex-direction: column; flex: none; gap: 8px; }
+            .score-matrix {
+                grid-template-rows: none;
+                grid-auto-rows: minmax(48px, auto);
+            }
+            .matrix-cell { font-size: 15px; }
+            .matrix-cell.header { font-size: 12px; }
+            .matrix-cell.side-header { font-size: 13px; }
+            .cell-main { font-size: 16px; }
+            .cell-sub { font-size: 10px; transform: none; }
+
+            .mangan-buttons { flex-direction: row; width: auto; gap: 6px; }
+            .mangan-buttons button { padding: 13px 0; font-size: 14px; border-radius: 6px; }
+
+            .selection-preview { font-size: 14px; padding: 11px 6px; }
+            .submit-btn { padding: 13px 10px; font-size: 17px; border-radius: 6px; }
+
+            .sub-actions button { padding: 12px 0; font-size: 14px; }
+
+            .corner-actions { flex-direction: row; align-items: stretch; }
+            .calc-btn, .reset-btn { flex: 1; padding: 12px 0; font-size: 14px; border-radius: 6px; }
+            .result-view { text-align: left; font-size: 12px; max-height: 130px; }
+
+            .draw-overlay { position: fixed; inset: 8px; }
+            .tenpai-grid button { padding: 16px 0; }
+        }
     </style>
 </head>
 <body>
